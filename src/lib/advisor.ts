@@ -29,6 +29,22 @@ export function termsForQuestion(question: string, profileTerm: string): string[
   return [profileTerm];
 }
 
+/** Question words that say nothing about a course's topic ("which courses teach…"). */
+const QUESTION_WORDS = new Set(
+  "which what who whom whose when where why how does did can could should would will any there these those good best great recommend recommended suggest compare comparing between someone student students first-year year mpp hks teach teaches teaching taught offer offers offered cover covers take taking class classes fit fits help need needs know tell list show".split(
+    " ",
+  ),
+);
+
+/** Topic stems from a student's question, without question filler. */
+export function questionStems(question: string): Set<string> {
+  return new Set(
+    tokenize(question)
+      .filter((w) => !QUESTION_WORDS.has(w))
+      .map(stem),
+  );
+}
+
 /**
  * Pick the catalog entries most relevant to a question, so the AI only sees a
  * short, grounded list. Question words count more than profile words; courses
@@ -51,7 +67,7 @@ export function retrieveCourses(
     ),
   );
 
-  const qStems = new Set(tokenize(question).map(stem));
+  const qStems = questionStems(question);
   const pStems = new Set(tokenize(profileText).map(stem));
 
   const scored = groups.map((g) => {

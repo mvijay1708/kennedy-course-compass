@@ -14,6 +14,7 @@ import { Route as AdvisorRouteImport } from './routes/advisor'
 import { Route as MatchesRouteImport } from './routes/matches'
 import { Route as PlanRouteImport } from './routes/plan'
 import { Route as ScheduleRouteImport } from './routes/schedule'
+import { Route as StatusRouteImport } from './routes/status'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +41,11 @@ const ScheduleRoute = ScheduleRouteImport.update({
   path: '/schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/matches': typeof MatchesRoute
   '/plan': typeof PlanRoute
   '/schedule': typeof ScheduleRoute
+  '/status': typeof StatusRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/matches': typeof MatchesRoute
   '/plan': typeof PlanRoute
   '/schedule': typeof ScheduleRoute
+  '/status': typeof StatusRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,21 @@ export interface FileRoutesById {
   '/matches': typeof MatchesRoute
   '/plan': typeof PlanRoute
   '/schedule': typeof ScheduleRoute
+  '/status': typeof StatusRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/advisor' | '/matches' | '/plan' | '/schedule'
+  fullPaths: '/' | '/advisor' | '/matches' | '/plan' | '/schedule' | '/status'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/advisor' | '/matches' | '/plan' | '/schedule'
-  id: '__root__' | '/' | '/advisor' | '/matches' | '/plan' | '/schedule'
+  to: '/' | '/advisor' | '/matches' | '/plan' | '/schedule' | '/status'
+  id:
+    | '__root__'
+    | '/'
+    | '/advisor'
+    | '/matches'
+    | '/plan'
+    | '/schedule'
+    | '/status'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +93,7 @@ export interface RootRouteChildren {
   MatchesRoute: typeof MatchesRoute
   PlanRoute: typeof PlanRoute
   ScheduleRoute: typeof ScheduleRoute
+  StatusRoute: typeof StatusRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +149,7 @@ const rootRouteChildren: RootRouteChildren = {
   MatchesRoute: MatchesRoute,
   PlanRoute: PlanRoute,
   ScheduleRoute: ScheduleRoute,
+  StatusRoute: StatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

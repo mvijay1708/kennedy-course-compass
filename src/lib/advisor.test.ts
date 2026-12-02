@@ -69,3 +69,10 @@ describe("advisor fallback without AI", () => {
     expect(reply.answer).toMatch(/couldn't find/);
   });
 });
+
+describe("question filler", () => {
+  it("ignores words like 'which' and 'teach' so the topic decides the ranking", () => {
+    const top = retrieveCourses(SECTIONS, "Which courses teach negotiation?", "", "2026 Fall", 5);
+    expect(/negotiat/i.test(top[0]!.title)).toBe(true);
+  });
+});

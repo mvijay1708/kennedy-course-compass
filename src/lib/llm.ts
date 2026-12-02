@@ -134,3 +134,44 @@ export async function generateJson<T>(req: JsonRequest, parse: (value: unknown) 
   console.error(`[ai] all providers failed — ${failures.join(" | ")}`);
   throw new Error("AI unavailable");
 }
+
+export type ProviderStatus = { name: string; ok: boolean; detail: string };
+
+/** Sends one tiny request to each provider and reports what happened. Never returns key values. */
+export async function checkProviders(): Promise<ProviderStatus[]> {
+  const probe: JsonRequest = {
+    instructions: 'Reply with {"ok": true}.',
+    messages: [{ role: "user", content: "ping" }],
+    schemaName: "ping",
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["ok"],
+      properties: { ok: { type: "boolean" } },
+    },
+  };
+  const out: ProviderStatus[] = [];
+
+  const geminiKey = readEnv("GEMINI_API_KEY");
+  if (!geminiKey) {
+    out.push({ name: "Gemini", ok: false, detail: "GEMINI_API_KEY secret is not set" });
+  } else {
+    const override = readEnv("GEMINI_MODEL");
+    for (const model of override ? [override] : DEFAULT_GEMINI_MODELS) {
+      try {
+        extractJson(await callGemini(geminiKey, model, probe));
+        out.push({ name: `Gemini (${model})`, ok: true, detail: "working" });
+      } catch (e) {
+        out.push({ name: `Gemini (${model})`, ok: false, detail: errorText(e) });
+      }
+    }
+  }
+
+  try {
+    extractJson(await callLovable(probe));
+    out.push({ name: "Lovable AI", ok: true, detail: "working" });
+  } catch (e) {
+    out.push({ name: "Lovable AI", ok: false, detail: errorText(e) });
+  }
+  return out;
+}
