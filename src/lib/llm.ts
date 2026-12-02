@@ -20,11 +20,7 @@ export type JsonRequest = {
   schema: Record<string, unknown>;
 };
 
-export const DEFAULT_GEMINI_MODELS = [
-  "gemini-4-hydrogen",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-];
+export const DEFAULT_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"];
 
 /** GEMINI_MODEL (if set) is tried first, then the defaults. */
 function geminiModels(): string[] {
