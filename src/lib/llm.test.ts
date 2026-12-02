@@ -46,12 +46,12 @@ describe("AI provider chain", () => {
     expect(gateway.generateResponse).not.toHaveBeenCalled();
   });
 
-  it("tries the backup Gemini model, then Lovable, when calls fail", async () => {
+  it("tries the backup Gemini models, then Lovable, when calls fail", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     fetchMock.mockResolvedValue(new Response("quota", { status: 429 }));
     gateway.generateResponse.mockResolvedValueOnce(lovableOk('{"answer":"from lovable"}'));
     await expect(generateJson(req, parse)).resolves.toEqual({ answer: "from lovable" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("skips Gemini when no key is set", async () => {
@@ -69,8 +69,7 @@ describe("AI provider chain", () => {
 
   it("treats a reply that fails validation as a failure", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
-    vi.stubEnv("GEMINI_MODEL", "only-model");
-    fetchMock.mockResolvedValueOnce(geminiOk('{"wrong":1}'));
+    fetchMock.mockResolvedValue(geminiOk('{"wrong":1}'));
     gateway.generateResponse.mockResolvedValueOnce(lovableOk('{"answer":"valid"}'));
     const strict = (v: unknown) => {
       if (typeof (v as { answer?: unknown }).answer !== "string") throw new Error("bad");

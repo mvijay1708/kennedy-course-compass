@@ -2,7 +2,7 @@
  * Server-only helper for structured (JSON) AI replies.
  *
  * Provider order:
- *   1. Google Gemini, when the GEMINI_API_KEY secret is set (optional GEMINI_MODEL overrides the model).
+ *   1. Google Gemini, when the GEMINI_API_KEY secret is set (optional GEMINI_MODEL is tried first).
  *   2. Lovable's AI gateway (uses LOVABLE_API_KEY, managed by Lovable).
  * If every provider fails, it throws and the caller shows its non-AI fallback.
  *
@@ -20,7 +20,17 @@ export type JsonRequest = {
   schema: Record<string, unknown>;
 };
 
-export const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+export const DEFAULT_GEMINI_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+];
+
+/** GEMINI_MODEL (if set) is tried first, then the defaults. */
+function geminiModels(): string[] {
+  const override = readEnv("GEMINI_MODEL");
+  return [...new Set([...(override ? [override] : []), ...DEFAULT_GEMINI_MODELS])];
+}
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 const TIMEOUT_MS = 25_000;
 
@@ -115,8 +125,7 @@ export async function generateJson<T>(req: JsonRequest, parse: (value: unknown) 
 
   const geminiKey = readEnv("GEMINI_API_KEY");
   if (geminiKey) {
-    const override = readEnv("GEMINI_MODEL");
-    for (const model of override ? [override] : DEFAULT_GEMINI_MODELS) {
+    for (const model of geminiModels()) {
       try {
         return parse(extractJson(await callGemini(geminiKey, model, req)));
       } catch (e) {
@@ -156,8 +165,7 @@ export async function checkProviders(): Promise<ProviderStatus[]> {
   if (!geminiKey) {
     out.push({ name: "Gemini", ok: false, detail: "GEMINI_API_KEY secret is not set" });
   } else {
-    const override = readEnv("GEMINI_MODEL");
-    for (const model of override ? [override] : DEFAULT_GEMINI_MODELS) {
+    for (const model of geminiModels()) {
       try {
         extractJson(await callGemini(geminiKey, model, probe));
         out.push({ name: `Gemini (${model})`, ok: true, detail: "working" });
