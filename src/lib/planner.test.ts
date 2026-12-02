@@ -8,6 +8,7 @@ import {
   hitsBlockedSlot,
   isNonDegree,
   isTBA,
+  resolveCourseKey,
   showsOnTab,
   type Section,
 } from "./courses";
@@ -201,5 +202,17 @@ describe("hidden core courses", () => {
   it("doesn't report it when one section still fits", () => {
     const p = profile({ unavailable: ["Mon:morning"] });
     expect(hiddenCoreCourses(list, p)).toEqual([]);
+  });
+});
+
+describe("resolveCourseKey", () => {
+  const keys = ["API-232|2026 Fall", "MLD-220M|2026 Fall"];
+  it("accepts exact, bracketed or number-only keys from the AI", () => {
+    expect(resolveCourseKey("API-232|2026 Fall", keys)).toBe("API-232|2026 Fall");
+    expect(resolveCourseKey("[MLD-220M|2026 Fall]", keys)).toBe("MLD-220M|2026 Fall");
+    expect(resolveCourseKey("mld-220m", keys)).toBe("MLD-220M|2026 Fall");
+  });
+  it("rejects courses that weren't offered", () => {
+    expect(resolveCourseKey("API-999", keys)).toBeNull();
   });
 });

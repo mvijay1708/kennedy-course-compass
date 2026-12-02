@@ -193,6 +193,22 @@ export function groupKey(s: Pick<Section, "courseNumber" | "term">): string {
   return `${canonicalNumber(s.courseNumber)}|${s.term}`;
 }
 
+/**
+ * Match a course key written by the AI back to a real key. Accepts the exact key,
+ * the key in [brackets], or just the course number (e.g. "API-232") when that's unambiguous.
+ */
+export function resolveCourseKey(raw: string, keys: Iterable<string>): string | null {
+  const all = [...keys];
+  const cleaned = raw
+    .trim()
+    .replace(/^\[|\]$/g, "")
+    .trim();
+  if (all.includes(cleaned)) return cleaned;
+  const number = cleaned.split(/[|:\s]/)[0]!.toUpperCase();
+  const byNumber = all.filter((k) => k.split("|")[0]!.toUpperCase() === number);
+  return byNumber.length === 1 ? byNumber[0]! : null;
+}
+
 /** Collapse sections into one entry per course (course number + term). */
 export function groupSections(list: Section[]): CourseGroup[] {
   const map = new Map<string, CourseGroup>();

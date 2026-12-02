@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { SECTIONS, groupSections } from "./courses";
+import { SECTIONS, groupSections, resolveCourseKey } from "./courses";
 
 const InputSchema = z.object({
   term: z.string().max(40),
@@ -77,11 +77,14 @@ export const getAiMatches = createServerFn({ method: "POST" })
       },
       (v) => OutputSchema.parse(v),
     );
+    const validKeys = groups.map((g) => g.key);
     const seen = new Set<string>();
-    const picks = parsed.picks.filter((p) => {
-      if (!wanted.has(p.key) || seen.has(p.key)) return false;
-      seen.add(p.key);
-      return true;
-    });
-    return { picks: picks.slice(0, 15).map((p) => ({ key: p.key, reason: p.reason.trim() })) };
+    const picks: AiPick[] = [];
+    for (const p of parsed.picks) {
+      const key = resolveCourseKey(p.key, validKeys);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      picks.push({ key, reason: p.reason.trim() });
+    }
+    return { picks: picks.slice(0, 15) };
   });
