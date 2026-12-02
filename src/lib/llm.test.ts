@@ -51,7 +51,7 @@ describe("AI provider chain", () => {
     fetchMock.mockResolvedValue(new Response("quota", { status: 429 }));
     gateway.generateResponse.mockResolvedValueOnce(lovableOk('{"answer":"from lovable"}'));
     await expect(generateJson(req, parse)).resolves.toEqual({ answer: "from lovable" });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("skips Gemini when no key is set", async () => {

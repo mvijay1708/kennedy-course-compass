@@ -32,7 +32,7 @@ function geminiModels(): string[] {
   return [...new Set([...(override ? [override] : []), ...DEFAULT_GEMINI_MODELS])];
 }
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 20_000;
 
 function readEnv(name: string): string | undefined {
   const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
