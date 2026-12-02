@@ -48,7 +48,7 @@ describe("AI provider chain", () => {
 
   it("tries the backup Gemini models, then Lovable, when calls fail", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
-    fetchMock.mockResolvedValue(new Response("quota", { status: 429 }));
+    fetchMock.mockImplementation(async () => new Response("bad", { status: 400 }));
     gateway.generateResponse.mockResolvedValueOnce(lovableOk('{"answer":"from lovable"}'));
     await expect(generateJson(req, parse)).resolves.toEqual({ answer: "from lovable" });
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -76,6 +76,18 @@ describe("AI provider chain", () => {
       return v as { answer: string };
     };
     await expect(generateJson(req, strict)).resolves.toEqual({ answer: "valid" });
+  });
+
+  it("retries once when Gemini is busy (503)", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    fetchMock
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(geminiOk('{"answer":"second try"}'));
+    const result = generateJson(req, parse);
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(result).resolves.toEqual({ answer: "second try" });
+    vi.useRealTimers();
   });
 
   it("reads JSON wrapped in code fences", () => {

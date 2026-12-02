@@ -66,11 +66,27 @@ export function extractJson(text: string): unknown {
   }
 }
 
+/** Gemini's free tier sometimes answers 503/429 ("high demand"); retry once after a short pause. */
 async function callGemini(
   apiKey: string,
   model: string,
   req: JsonRequest,
   timeoutMs = TIMEOUT_MS,
+): Promise<string> {
+  try {
+    return await callGeminiOnce(apiKey, model, req, timeoutMs);
+  } catch (e) {
+    if (!/^HTTP (503|429)\b/.test(errorText(e))) throw e;
+    await new Promise((r) => setTimeout(r, 1500));
+    return callGeminiOnce(apiKey, model, req, timeoutMs);
+  }
+}
+
+async function callGeminiOnce(
+  apiKey: string,
+  model: string,
+  req: JsonRequest,
+  timeoutMs: number,
 ): Promise<string> {
   const res = await fetch(`${GEMINI_URL}/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
