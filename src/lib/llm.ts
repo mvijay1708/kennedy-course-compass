@@ -22,10 +22,21 @@ export type JsonRequest = {
 
 export const DEFAULT_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"];
 
+/** Fastest model, tried first for big jobs like ranking the whole catalog. */
+const FAST_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+export type GenerateOptions = {
+  /** Per-request timeout for each provider attempt. */
+  timeoutMs?: number;
+  /** Try the fastest Gemini model first (for large prompts). */
+  preferFast?: boolean;
+};
+
 /** GEMINI_MODEL (if set) is tried first, then the defaults. */
-function geminiModels(): string[] {
+function geminiModels(preferFast = false): string[] {
   const override = readEnv("GEMINI_MODEL");
-  return [...new Set([...(override ? [override] : []), ...DEFAULT_GEMINI_MODELS])];
+  const ordered = [...(override ? [override] : []), ...DEFAULT_GEMINI_MODELS];
+  return [...new Set(preferFast ? [FAST_GEMINI_MODEL, ...ordered] : ordered)];
 }
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 const TIMEOUT_MS = 20_000;
@@ -55,11 +66,16 @@ export function extractJson(text: string): unknown {
   }
 }
 
-async function callGemini(apiKey: string, model: string, req: JsonRequest): Promise<string> {
+async function callGemini(
+  apiKey: string,
+  model: string,
+  req: JsonRequest,
+  timeoutMs = TIMEOUT_MS,
+): Promise<string> {
   const res = await fetch(`${GEMINI_URL}/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({
       systemInstruction: {
         parts: [
@@ -116,14 +132,18 @@ async function callLovable(req: JsonRequest): Promise<string> {
  * Asks the first working provider for a JSON reply and validates it with `parse`.
  * A provider whose reply fails validation counts as failed, so the next one is tried.
  */
-export async function generateJson<T>(req: JsonRequest, parse: (value: unknown) => T): Promise<T> {
+export async function generateJson<T>(
+  req: JsonRequest,
+  parse: (value: unknown) => T,
+  options: GenerateOptions = {},
+): Promise<T> {
   const failures: string[] = [];
 
   const geminiKey = readEnv("GEMINI_API_KEY");
   if (geminiKey) {
-    for (const model of geminiModels()) {
+    for (const model of geminiModels(options.preferFast)) {
       try {
-        return parse(extractJson(await callGemini(geminiKey, model, req)));
+        return parse(extractJson(await callGemini(geminiKey, model, req, options.timeoutMs)));
       } catch (e) {
         failures.push(`gemini/${model}: ${errorText(e)}`);
       }
@@ -140,42 +160,54 @@ export async function generateJson<T>(req: JsonRequest, parse: (value: unknown) 
   throw new Error("AI unavailable");
 }
 
-export type ProviderStatus = { name: string; ok: boolean; detail: string };
+export type ProviderStatus = { name: string; ok: boolean; detail: string; ms?: number };
 
-/** Sends one tiny request to each provider and reports what happened. Never returns key values. */
-export async function checkProviders(): Promise<ProviderStatus[]> {
-  const probe: JsonRequest = {
-    instructions: 'Reply with {"ok": true}.',
-    messages: [{ role: "user", content: "ping" }],
-    schemaName: "ping",
-    schema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["ok"],
-      properties: { ok: { type: "boolean" } },
-    },
-  };
+/**
+ * Runs one request against every provider separately and reports what each returned.
+ * `describe` turns a successful reply into a short summary. Never returns key values.
+ */
+export async function checkEachProvider(
+  req: JsonRequest,
+  describe: (value: unknown) => string,
+  options: GenerateOptions = {},
+): Promise<ProviderStatus[]> {
   const out: ProviderStatus[] = [];
+  const timed = async (name: string, run: () => Promise<string>) => {
+    const start = Date.now();
+    try {
+      const detail = describe(extractJson(await run()));
+      out.push({ name, ok: true, detail, ms: Date.now() - start });
+    } catch (e) {
+      out.push({ name, ok: false, detail: errorText(e), ms: Date.now() - start });
+    }
+  };
 
   const geminiKey = readEnv("GEMINI_API_KEY");
   if (!geminiKey) {
     out.push({ name: "Gemini", ok: false, detail: "GEMINI_API_KEY secret is not set" });
   } else {
-    for (const model of geminiModels()) {
-      try {
-        extractJson(await callGemini(geminiKey, model, probe));
-        out.push({ name: `Gemini (${model})`, ok: true, detail: "working" });
-      } catch (e) {
-        out.push({ name: `Gemini (${model})`, ok: false, detail: errorText(e) });
-      }
+    for (const model of geminiModels(options.preferFast)) {
+      await timed(`Gemini (${model})`, () => callGemini(geminiKey, model, req, options.timeoutMs));
     }
   }
-
-  try {
-    extractJson(await callLovable(probe));
-    out.push({ name: "Lovable AI", ok: true, detail: "working" });
-  } catch (e) {
-    out.push({ name: "Lovable AI", ok: false, detail: errorText(e) });
-  }
+  await timed("Lovable AI", () => callLovable(req));
   return out;
+}
+
+/** Sends one tiny request to each provider. */
+export function checkProviders(): Promise<ProviderStatus[]> {
+  return checkEachProvider(
+    {
+      instructions: 'Reply with {"ok": true}.',
+      messages: [{ role: "user", content: "ping" }],
+      schemaName: "ping",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["ok"],
+        properties: { ok: { type: "boolean" } },
+      },
+    },
+    () => "working",
+  );
 }

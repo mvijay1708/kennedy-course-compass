@@ -1,4 +1,4 @@
-import type { AiPick } from "./ai-match.functions";
+import type { AiPick } from "./ai-picks";
 
 const KEY = "hks-course-planner:ai-cache:v2";
 const MAX = 12;

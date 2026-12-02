@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { getAiStatus } from "@/lib/ai-status.functions";
+import { getAiStatus, getPicksStatus } from "@/lib/ai-status.functions";
 import type { ProviderStatus } from "@/lib/llm";
 
 export const Route = createFileRoute("/status")({
@@ -17,17 +17,19 @@ export const Route = createFileRoute("/status")({
 
 function StatusPage() {
   const check = useServerFn(getAiStatus);
+  const checkPicks = useServerFn(getPicksStatus);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ checkedAt: string; providers: ProviderStatus[] } | null>(
     null,
   );
   const [error, setError] = useState<string | null>(null);
 
-  async function run() {
+  async function run(kind: "ping" | "picks") {
     setBusy(true);
     setError(null);
+    setResult(null);
     try {
-      setResult(await check());
+      setResult(await (kind === "ping" ? check() : checkPicks()));
     } catch {
       setError("The status check itself failed. Try again in a moment.");
     } finally {
@@ -42,9 +44,14 @@ function StatusPage() {
         subtitle="Checks which AI services the app can reach. The app uses the first one that works and falls back to catalog search if none do."
       />
       <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-6">
-        <Button onClick={() => void run()} disabled={busy} className="self-start">
-          {busy ? <Loader2 className="animate-spin" /> : null} Run check
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void run("ping")} disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" /> : null} Run check
+          </Button>
+          <Button variant="outline" onClick={() => void run("picks")} disabled={busy}>
+            Test course picks
+          </Button>
+        </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -61,6 +68,9 @@ function StatusPage() {
                 )}
                 <span>
                   <span className="font-semibold">{p.name}:</span> {p.detail}
+                  {p.ms !== undefined && (
+                    <span className="text-muted-foreground"> · {(p.ms / 1000).toFixed(1)}s</span>
+                  )}
                 </span>
               </li>
             ))}
