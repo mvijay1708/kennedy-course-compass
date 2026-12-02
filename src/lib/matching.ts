@@ -282,3 +282,25 @@ export function rankCourses(all: Section[], p: Profile, f: MatchFilters, limit =
   );
   return results.slice(0, limit);
 }
+
+/** How many courses the AI reranks. Smaller lists are faster and more reliable on free AI tiers. */
+export const AI_SHORTLIST_SIZE = 40;
+
+/**
+ * The courses sent to the AI: the best keyword matches first, topped up with other
+ * eligible courses (in catalog order) so the AI can still find ones keywords missed.
+ */
+export function aiShortlist(
+  all: Section[],
+  p: Profile,
+  f: MatchFilters,
+  size = AI_SHORTLIST_SIZE,
+): string[] {
+  const ranked = rankCourses(all, p, f, size).map((m) => m.group.key);
+  const keys = new Set(ranked);
+  for (const g of groupSections(eligibleSections(all, p, f).filter((s) => !isCore(s)))) {
+    if (keys.size >= size) break;
+    keys.add(g.key);
+  }
+  return [...keys];
+}

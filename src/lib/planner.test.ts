@@ -14,6 +14,7 @@ import {
 } from "./courses";
 import {
   DEFAULT_FILTERS,
+  aiShortlist,
   coreMatches,
   eligibleSections,
   hiddenCoreCourses,
@@ -214,5 +215,16 @@ describe("resolveCourseKey", () => {
   });
   it("rejects courses that weren't offered", () => {
     expect(resolveCourseKey("API-999", keys)).toBeNull();
+  });
+});
+
+describe("aiShortlist", () => {
+  it("sends a capped list with the best keyword matches first", () => {
+    const p = profile({ chips: ["Negotiation"] });
+    const list = aiShortlist(SECTIONS, p, DEFAULT_FILTERS);
+    expect(list.length).toBeLessThanOrEqual(40);
+    expect(list.length).toBeGreaterThan(10);
+    expect(list[0]).toBe(rankCourses(SECTIONS, p, DEFAULT_FILTERS, 1)[0]!.group.key);
+    expect(new Set(list).size).toBe(list.length);
   });
 });

@@ -16,20 +16,19 @@ export const getPicksStatus = createServerFn({ method: "POST" }).handler(
     const { checkEachProvider } = await import("./llm");
     const { PICKS_OPTIONS, PicksOutputSchema, buildPicksRequest, candidateGroups } =
       await import("./ai-picks");
-    const { SECTIONS, groupSections, isNonDegree, resolveCourseKey } = await import("./courses");
+    const { SECTIONS, resolveCourseKey } = await import("./courses");
+    const { DEFAULT_FILTERS, aiShortlist } = await import("./matching");
 
-    const term = "2026 Fall";
-    const candidateKeys = groupSections(
-      SECTIONS.filter((s) => s.term === term && !isNonDegree(s)),
-    ).map((g) => g.key);
-    const data = {
-      term,
+    const profile = {
+      term: "2026 Fall",
       goals: "Join a strategy consulting firm working on development and public sector clients.",
       skills: "",
       chips: ["Data analysis", "Negotiation"],
       areas: [],
-      candidateKeys,
+      targetCredits: 16,
+      unavailable: [],
     };
+    const data = { ...profile, candidateKeys: aiShortlist(SECTIONS, profile, DEFAULT_FILTERS) };
     const groups = candidateGroups(SECTIONS, data);
     const validKeys = groups.map((g) => g.key);
 

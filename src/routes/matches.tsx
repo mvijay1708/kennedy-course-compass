@@ -22,6 +22,7 @@ import { getAiMatches } from "@/lib/ai-match.functions";
 import { ACADEMIC_AREAS, SECTIONS, groupSections, isCore, sessionsForTerm } from "@/lib/courses";
 import {
   DEFAULT_FILTERS,
+  aiShortlist,
   coreMatches,
   eligibleSections,
   hiddenCoreCourses,
@@ -101,13 +102,15 @@ function MatchesPage() {
   );
 
   const fetchAi = useServerFn(getAiMatches);
+  // The AI reranks a shortlist (best keyword matches first), not the whole catalog.
+  const shortlist = useMemo(() => aiShortlist(SECTIONS, profile, filters), [profile, filters]);
   const aiInput = {
     term: profile.term,
     goals: profile.goals.trim(),
     skills: profile.skills.trim(),
     chips: [...profile.chips].sort(),
     areas: [...profile.areas].sort(),
-    candidateKeys: candidates.map((g) => g.key).sort(),
+    candidateKeys: shortlist,
   };
   const cacheKey = JSON.stringify(aiInput);
   const ai = useQuery({
