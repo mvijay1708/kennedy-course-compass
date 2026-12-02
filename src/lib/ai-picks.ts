@@ -18,8 +18,8 @@ export const PicksOutputSchema = z.object({
   picks: z.array(z.object({ key: z.string(), reason: z.string() })),
 });
 
-/** Ranking a big catalog takes longer than a chat reply, so give it more time. */
-export const PICKS_OPTIONS = { timeoutMs: 45_000, preferFast: true };
+/** Ranking takes longer than a chat reply, so give it more time. The best model goes first (fuller picks); the fast one is the backup. */
+export const PICKS_OPTIONS = { timeoutMs: 40_000 };
 
 /** The courses the AI may choose from: eligible candidates in the planning term. */
 export function candidateGroups(all: Section[], data: PicksInput): CourseGroup[] {
